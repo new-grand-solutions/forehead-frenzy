@@ -1,0 +1,88 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derive version from tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-.+)?$ ]]; then
+            echo "Tag '$TAG' must look like v1.2.3 (optionally v1.2.3-beta1)"; exit 1
+          fi
+          CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([[ -n "${BASH_REMATCH[4]}" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Decode signing keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No KEYSTORE_BASE64 secret; building a debug-signed APK instead of a release-signed one."
+          fi
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          DECKS_URL: ${{ vars.DECKS_URL }}
+        run: |
+          ARGS="-PversionName=${{ steps.ver.outputs.version }} -PversionCode=${{ steps.ver.outputs.code }}"
+          if [ -n "$DECKS_URL" ]; then ARGS="$ARGS -PdecksUrl=$DECKS_URL"; fi
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            gradle assembleRelease $ARGS
+          else
+            gradle assembleDebug $ARGS
+          fi
+
+      - name: Name the APK after the version
+        run: |
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/ForeheadFrenzy-${{ steps.ver.outputs.version }}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForeheadFrenzy-${{ steps.ver.outputs.version }}-apk
+          path: dist/ForeheadFrenzy-${{ steps.ver.outputs.version }}.apk
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Forehead Frenzy ${{ steps.ver.outputs.version }}
+          tag_name: ${{ github.ref_name }}
+          prerelease: ${{ steps.ver.outputs.prerelease }}
+          generate_release_notes: true
+          files: dist/ForeheadFrenzy-${{ steps.ver.outputs.version }}.apk

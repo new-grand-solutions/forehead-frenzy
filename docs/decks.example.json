@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "decks": [
+    { "id": "animals", "name": "Animals", "emoji": "🐘", "words": ["Elephant", "Penguin", "Giraffe", "Dolphin", "Octopus", "Kangaroo"] },
+    { "id": "food", "name": "Food", "emoji": "🍕", "words": ["Pizza", "Sushi", "Biryani", "Taco", "Pancake", "Ice cream"] },
+    { "id": "actions", "name": "Actions", "emoji": "🏃", "words": ["Swimming", "Sneezing", "Dancing", "Juggling", "Sleepwalking"] }
+  ]
+}
