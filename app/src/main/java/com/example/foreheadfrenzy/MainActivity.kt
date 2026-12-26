@@ -16,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.foreheadfrenzy.data.DecksViewModel
+import com.example.foreheadfrenzy.data.Level
 import com.example.foreheadfrenzy.game.GameViewModel
 import com.example.foreheadfrenzy.game.Phase
 import com.example.foreheadfrenzy.ui.*
@@ -36,6 +37,7 @@ fun ForeheadFrenzyApp() {
     val decksState by decksVm.state.collectAsStateWithLifecycle()
     val game by gameVm.state.collectAsStateWithLifecycle()
     var roundSeconds by rememberSaveable { mutableIntStateOf(60) }
+    var levelOrdinal by rememberSaveable { mutableIntStateOf(Level.Medium.ordinal) }
 
     LaunchedEffect(game.phase) {
         if (game.phase == Phase.Finished) {
@@ -51,8 +53,10 @@ fun ForeheadFrenzyApp() {
                     state = decksState,
                     roundSeconds = roundSeconds,
                     onRoundSecondsChange = { roundSeconds = it },
+                    level = Level.entries[levelOrdinal],
+                    onLevelChange = { levelOrdinal = it.ordinal },
                     onPick = { deck ->
-                        gameVm.prepare(deck, roundSeconds)
+                        gameVm.prepare(deck, roundSeconds, Level.entries[levelOrdinal])
                         nav.navigate("game")
                     },
                     onRefresh = { decksVm.load(forceRefresh = true) },

@@ -94,7 +94,7 @@ private fun ReadyContent(state: GameState, onBegin: () -> Unit, onQuit: () -> Un
         Text(state.deck?.emoji.orEmpty(), fontSize = 48.sp)
         Text(state.deck?.name.orEmpty(), fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
         Text(
-            "${state.roundSeconds}s  ·  tilt down = correct  ·  tilt up = pass",
+            "${state.level.label}  ·  ${state.roundSeconds}s  ·  tilt down = correct  ·  tilt up = pass",
             color = Color.White.copy(alpha = 0.9f),
             textAlign = TextAlign.Center,
         )

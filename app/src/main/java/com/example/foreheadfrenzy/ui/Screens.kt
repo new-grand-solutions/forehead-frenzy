@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.example.foreheadfrenzy.data.Deck
 import com.example.foreheadfrenzy.data.DeckSource
 import com.example.foreheadfrenzy.data.DecksUiState
+import com.example.foreheadfrenzy.data.Level
 import com.example.foreheadfrenzy.game.GameState
 
 const val MIX_DECK_ID = "__mix__"
@@ -134,6 +135,8 @@ fun DeckSelectScreen(
     state: DecksUiState,
     roundSeconds: Int,
     onRoundSecondsChange: (Int) -> Unit,
+    level: Level,
+    onLevelChange: (Level) -> Unit,
     onPick: (Deck) -> Unit,
     onRefresh: () -> Unit,
     onBack: () -> Unit,
@@ -155,13 +158,21 @@ fun DeckSelectScreen(
 
         when (state) {
             DecksUiState.Loading -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                RoundLengthPicker(roundSeconds, onRoundSecondsChange)
+                OptionPickers(roundSeconds, onRoundSecondsChange, level, onLevelChange)
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Sun) }
             }
             is DecksUiState.Loaded -> {
                 val decks = remember(state.decks) {
                     if (state.decks.size > 1) {
-                        listOf(Deck(MIX_DECK_ID, "Mix It Up", "🎲", state.decks.flatMap { it.words }.distinct())) + state.decks
+                        listOf(
+                            Deck(
+                                id = MIX_DECK_ID,
+                                name = "Mix It Up",
+                                emoji = "🎲",
+                                words = state.decks.flatMap { it.words }.distinct(),
+                                levels = Level.entries.associateWith { l -> state.decks.flatMap { it.wordsFor(l) }.distinct() },
+                            )
+                        ) + state.decks
                     } else state.decks
                 }
                 LazyVerticalGrid(
@@ -172,7 +183,7 @@ fun DeckSelectScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "round-length", span = { GridItemSpan(maxLineSpan) }) {
-                        RoundLengthPicker(roundSeconds, onRoundSecondsChange)
+                        OptionPickers(roundSeconds, onRoundSecondsChange, level, onLevelChange)
                     }
                     item(key = "source-note", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
@@ -194,6 +205,55 @@ fun DeckSelectScreen(
 }
 
 /** Compact segmented control; sized to its content instead of stretching across the screen. */
+/** Time and level pickers side by side; they wrap onto two lines on narrow screens (e.g. Fold cover display). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OptionPickers(
+    roundSeconds: Int,
+    onRoundSecondsChange: (Int) -> Unit,
+    level: Level,
+    onLevelChange: (Level) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        RoundLengthPicker(roundSeconds, onRoundSecondsChange)
+        LevelPicker(level, onLevelChange)
+    }
+}
+
+@Composable
+private fun LevelPicker(selected: Level, onSelect: (Level) -> Unit) {
+    Row(
+        Modifier
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.12f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🎚", fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp, end = 4.dp))
+        Level.entries.forEach { l ->
+            val isOn = l == selected
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isOn) l.color() else Color.Transparent)
+                    .clickable { onSelect(l) }
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(l.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isOn) Ink else Color.White)
+            }
+        }
+    }
+}
+
+fun Level.color(): Color = when (this) {
+    Level.Easy -> Color(0xFF4ADE80)
+    Level.Medium -> Sun
+    Level.Hard -> Color(0xFFFF6B6B)
+}
+
 @Composable
 private fun RoundLengthPicker(selected: Int, onSelect: (Int) -> Unit) {
     Row(
@@ -269,7 +329,7 @@ fun ResultsScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "correct out of ${state.results.size}  ·  ${state.deck?.emoji.orEmpty()} ${state.deck?.name.orEmpty()}",
+                "correct out of ${state.results.size}  ·  ${state.deck?.emoji.orEmpty()} ${state.deck?.name.orEmpty()}  ·  ${state.level.label}",
                 color = Color.White.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
             )

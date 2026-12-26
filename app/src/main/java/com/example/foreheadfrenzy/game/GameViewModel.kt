@@ -7,6 +7,7 @@ import android.os.Vibrator
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.foreheadfrenzy.data.Deck
+import com.example.foreheadfrenzy.data.Level
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ data class WordResult(val word: String, val correct: Boolean)
 data class GameState(
     val deck: Deck? = null,
     val roundSeconds: Int = 60,
+    val level: Level = Level.Medium,
     val phase: Phase = Phase.Ready,
     val countdown: Int = 0,
     val word: String = "",
@@ -50,16 +52,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val vibrator = app.getSystemService(Vibrator::class.java)
 
     /** Prepare a new round for [deck]; the Ready screen then waits for [begin]. */
-    fun prepare(deck: Deck, roundSeconds: Int) {
+    fun prepare(deck: Deck, roundSeconds: Int, level: Level) {
         cancelJobs()
         shownThisRound.clear()
-        queue = ArrayDeque(freshWords(deck))
-        _state.value = GameState(deck = deck, roundSeconds = roundSeconds, timeLeft = roundSeconds)
+        queue = ArrayDeque(freshWords(deck, level))
+        _state.value = GameState(deck = deck, roundSeconds = roundSeconds, level = level, timeLeft = roundSeconds)
     }
 
     fun playAgain() {
         val s = _state.value
-        s.deck?.let { prepare(it, s.roundSeconds) }
+        s.deck?.let { prepare(it, s.roundSeconds, s.level) }
     }
 
     /** Ready -> Countdown -> Playing. */
@@ -119,18 +121,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
      * Unused words of [deck], shuffled. Once every word in the deck has been shown this launch,
      * the deck's words are released again so play can continue (repeats are allowed only then).
      */
-    private fun freshWords(deck: Deck): List<String> {
-        val unused = deck.words.filter { it !in usedThisLaunch }
+    private fun freshWords(deck: Deck, level: Level): List<String> {
+        val pool = deck.wordsFor(level)
+        val unused = pool.filter { it !in usedThisLaunch }
         if (unused.isNotEmpty()) return unused.shuffled()
-        usedThisLaunch.removeAll(deck.words.toSet())
-        return deck.words.shuffled()
+        usedThisLaunch.removeAll(pool.toSet())
+        return pool.shuffled()
     }
 
     /** Next word to show; refills from the deck if the round outlasts the unseen words. */
     private fun nextWord(): String? {
         if (queue.isEmpty()) {
-            val deck = _state.value.deck ?: return null
-            queue = ArrayDeque(freshWords(deck).filter { it !in shownThisRound })
+            val s = _state.value
+            val deck = s.deck ?: return null
+            queue = ArrayDeque(freshWords(deck, s.level).filter { it !in shownThisRound })
         }
         val word = queue.removeFirstOrNull() ?: return null
         usedThisLaunch.add(word)
