@@ -38,6 +38,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<GameState> = _state
 
     private var queue: ArrayDeque<String> = ArrayDeque()
+
+    // Words already shown since the app was launched (lives as long as this ViewModel / process).
+    // Shared across categories, so "Mix It Up" and the normal decks don't repeat each other either.
+    private val usedThisLaunch = mutableSetOf<String>()
+    private val shownThisRound = mutableSetOf<String>()
     private var timerJob: Job? = null
     private var flashJob: Job? = null
 
@@ -47,7 +52,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Prepare a new round for [deck]; the Ready screen then waits for [begin]. */
     fun prepare(deck: Deck, roundSeconds: Int) {
         cancelJobs()
-        queue = ArrayDeque(deck.words.shuffled())
+        shownThisRound.clear()
+        queue = ArrayDeque(freshWords(deck))
         _state.value = GameState(deck = deck, roundSeconds = roundSeconds, timeLeft = roundSeconds)
     }
 
@@ -70,7 +76,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun startPlaying() {
-        val first = queue.removeFirstOrNull()
+        val first = nextWord()
         if (first == null) {
             finish()
             return
@@ -93,7 +99,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         buzz(correct)
         val results = s.results + WordResult(s.word, correct)
-        val next = queue.removeFirstOrNull()
+        val next = nextWord()
         if (next == null) {
             _state.update { it.copy(results = results, flash = if (correct) Flash.Correct else Flash.Pass) }
             flashJob = viewModelScope.launch {
@@ -107,6 +113,29 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             delay(FLASH_MS)
             _state.update { it.copy(word = next, flash = null) }
         }
+    }
+
+    /**
+     * Unused words of [deck], shuffled. Once every word in the deck has been shown this launch,
+     * the deck's words are released again so play can continue (repeats are allowed only then).
+     */
+    private fun freshWords(deck: Deck): List<String> {
+        val unused = deck.words.filter { it !in usedThisLaunch }
+        if (unused.isNotEmpty()) return unused.shuffled()
+        usedThisLaunch.removeAll(deck.words.toSet())
+        return deck.words.shuffled()
+    }
+
+    /** Next word to show; refills from the deck if the round outlasts the unseen words. */
+    private fun nextWord(): String? {
+        if (queue.isEmpty()) {
+            val deck = _state.value.deck ?: return null
+            queue = ArrayDeque(freshWords(deck).filter { it !in shownThisRound })
+        }
+        val word = queue.removeFirstOrNull() ?: return null
+        usedThisLaunch.add(word)
+        shownThisRound.add(word)
+        return word
     }
 
     private fun finish() {

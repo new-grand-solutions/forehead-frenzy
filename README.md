@@ -4,7 +4,7 @@ Kotlin + Jetpack Compose party game. Hold the phone to your forehead; tilt down 
 
 ## Deck data (hosted externally)
 Set the URL in `gradle.properties` (`decksUrl=`) or build with `-PdecksUrl=https://...`.
-Format: see `docs/decks.example.json`. A ready-to-host production set is in `docs/decks.json` (13 decks, 875 words); upload it to the URL you set.
+Format: see `docs/decks.example.json`. A ready-to-host production set is in `docs/decks.json` (26 decks, 3,300+ words); upload it to the URL you set.
 
 Load rules (`data/DeckRepository.kt`):
 1. Cached JSON younger than 24h -> use it, no network.
