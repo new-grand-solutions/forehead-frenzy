@@ -16,7 +16,7 @@ android {
         versionName = (project.findProperty("versionName") as String?) ?: "1.0"
 
         val decksUrl = (project.findProperty("decksUrl") as String?)
-            ?: "https://example.com/foreheadfrenzy/decks.json"
+            ?: "https://raw.githubusercontent.com/new-grand-solutions/forehead-frenzy/main/app/src/main/assets/decks_fallback.json"
         buildConfigField("String", "DECKS_URL", "\"$decksUrl\"")
     }
 
